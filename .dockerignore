@@ -1,0 +1,13 @@
+.git
+.gitignore
+.idea
+.vscode
+.cursor
+.gradle
+build
+target
+out
+*.iml
+*.log
+.DS_Store
+docker-compose.override.yml
