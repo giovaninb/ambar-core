@@ -19,6 +19,21 @@ Uso:
 EOF
 }
 
+require_cmd() {
+  if ! command -v "$1" >/dev/null 2>&1; then
+    echo "Comando obrigatório não encontrado: $1"
+    exit 1
+  fi
+}
+
+ensure_docker() {
+  require_cmd docker
+  if ! docker compose version >/dev/null 2>&1; then
+    echo "docker compose plugin não encontrado."
+    exit 1
+  fi
+}
+
 ensure_env() {
   if [[ ! -f "${ENV_FILE}" ]]; then
     cp "${ENV_EXAMPLE}" "${ENV_FILE}"
@@ -36,7 +51,7 @@ wait_for_health() {
   local attempt=1
 
   echo "Aguardando app ficar saudável..."
-  until curl -fsS "http://localhost:8080/actuator/health" | rg -q '"status":"UP"'; do
+  until curl -fsS "http://localhost:8080/actuator/health" | grep -q '"status":"UP"'; do
     if (( attempt >= max_attempts )); then
       echo "Timeout esperando health endpoint."
       docker_compose logs --tail=100 app
@@ -52,21 +67,27 @@ wait_for_health() {
 cmd="${1:-}"
 case "${cmd}" in
   install)
+    ensure_docker
+    require_cmd curl
     ensure_env
     docker_compose up -d --build
     wait_for_health
     ;;
   up)
+    ensure_docker
     ensure_env
     docker_compose up -d --build
     ;;
   down)
+    ensure_docker
     docker_compose down
     ;;
   reset)
+    ensure_docker
     docker_compose down -v
     ;;
   logs)
+    ensure_docker
     service="${2:-}"
     if [[ -n "${service}" ]]; then
       docker_compose logs -f "${service}"
@@ -75,9 +96,11 @@ case "${cmd}" in
     fi
     ;;
   status)
+    ensure_docker
     docker_compose ps
     ;;
   smoke)
+    require_cmd curl
     curl -fsS "http://localhost:8080/api" && echo
     curl -fsS "http://localhost:8080/actuator/health" && echo
     ;;

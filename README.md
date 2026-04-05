@@ -135,6 +135,10 @@ cp .env.example .env
 
 Edite o `.env` (principalmente `POSTGRES_PASSWORD`).
 
+> Padrão do `.env.example`:
+> - `SPRING_PROFILES_ACTIVE=postgres,dev-mock-jwt`
+> - isso permite usar PostgreSQL + JWT mock em ambiente de lab sem IdP externo.
+
 ### Opção rápida (script sequencial)
 
 Para usar um fluxo tipo "instalação", execute:
@@ -185,6 +189,12 @@ docker compose up -d --build
 Isso sobe:
 - `db` (PostgreSQL com volume persistente)
 - `app` (Spring Boot em `:8080`)
+
+No perfil default de lab (`postgres,dev-mock-jwt`), você pode testar endpoints protegidos com:
+
+```bash
+curl -H "Authorization: Bearer dev-ana" http://localhost:8080/api/patients
+```
 
 ### 3) Verificar status
 
