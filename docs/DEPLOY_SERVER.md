@@ -94,6 +94,20 @@ sudo lsof -i :8080
 sudo lsof -i :5432
 ```
 
+### Causa comum 4: `Unsupported Database: PostgreSQL 16.x`
+
+Se o log do app mostrar erro do Flyway com `Unsupported Database: PostgreSQL 16.x`, a imagem da aplicação foi gerada sem o módulo de banco do Flyway para Postgres.
+
+Atualize o código no servidor e faça rebuild:
+
+```bash
+git fetch origin
+git checkout main
+git pull --ff-only origin main
+./scripts/ambar.sh up
+./scripts/ambar.sh logs app
+```
+
 ## Health e validação
 
 - App info: `http://SERVER_IP:8080/api`
