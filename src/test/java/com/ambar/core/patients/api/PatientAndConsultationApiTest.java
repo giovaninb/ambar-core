@@ -40,12 +40,13 @@ class PatientAndConsultationApiTest {
 
         mockMvc.perform(get("/api/patients").with(jwt().jwt(j -> j.subject("user-1"))))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].displayName").value("Ana"));
+                .andExpect(jsonPath("$.items[0].displayName").value("Ana"))
+                .andExpect(jsonPath("$.total").value(1));
 
         MvcResult listResult =
                 mockMvc.perform(get("/api/patients").with(jwt().jwt(j -> j.subject("user-1")))).andReturn();
         String body = listResult.getResponse().getContentAsString();
-        String idStr = objectMapper.readTree(body).get(0).get("id").asText();
+        String idStr = objectMapper.readTree(body).get("items").get(0).get("id").asText();
         UUID patientId = UUID.fromString(idStr);
 
         Instant when = Instant.parse("2025-06-01T10:00:00Z");
@@ -165,5 +166,46 @@ class PatientAndConsultationApiTest {
         mockMvc.perform(get("/api/patients/" + patientId + "/timeline").with(jwt().jwt(j -> j.subject("owner-x"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(3));
+    }
+
+    @Test
+    void listPatientsSupportsQueryAndPagination() throws Exception {
+        mockMvc.perform(
+                        post("/api/patients")
+                                .with(jwt().jwt(j -> j.subject("owner-q")))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"displayName\":\"Ana Clara\"}"))
+                .andExpect(status().isCreated());
+
+        mockMvc.perform(
+                        post("/api/patients")
+                                .with(jwt().jwt(j -> j.subject("owner-q")))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"displayName\":\"Bruno\"}"))
+                .andExpect(status().isCreated());
+
+        mockMvc.perform(
+                        get("/api/patients?page=0&size=1&sort=displayName,asc&q=ana")
+                                .with(jwt().jwt(j -> j.subject("owner-q"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].displayName").value("Ana Clara"))
+                .andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.page").value(0))
+                .andExpect(jsonPath("$.size").value(1));
+    }
+
+    @Test
+    void dashboardSummaryReturnsBasicKpis() throws Exception {
+        mockMvc.perform(
+                        post("/api/patients")
+                                .with(jwt().jwt(j -> j.subject("owner-kpi")))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"displayName\":\"Paciente KPI\"}"))
+                .andExpect(status().isCreated());
+
+        mockMvc.perform(get("/api/dashboard/summary").with(jwt().jwt(j -> j.subject("owner-kpi"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalPatients").value(1));
     }
 }

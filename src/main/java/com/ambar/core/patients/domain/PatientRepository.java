@@ -11,4 +11,11 @@ public interface PatientRepository {
     Optional<Patient> findByIdAndOwnerAccountId(UUID id, String ownerAccountId);
 
     List<Patient> findAllByOwnerAccountIdOrderByDisplayName(String ownerAccountId);
+
+    PatientPage findPageByOwnerAccountId(
+            String ownerAccountId, String query, int page, int size, String sortBy, boolean ascending);
+
+    long countByOwnerAccountId(String ownerAccountId);
+
+    long countUpdatedAfter(String ownerAccountId, java.time.Instant threshold);
 }

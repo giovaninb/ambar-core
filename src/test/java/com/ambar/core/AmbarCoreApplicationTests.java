@@ -43,6 +43,11 @@ class AmbarCoreApplicationTests {
     }
 
     @Test
+    void openApiDocsAreAvailable() throws Exception {
+        mockMvc.perform(get("/v3/api-docs")).andExpect(status().isOk());
+    }
+
+    @Test
     void patientsEndpointRequiresAuthentication() throws Exception {
         mockMvc.perform(get("/api/patients")).andExpect(status().isUnauthorized());
     }

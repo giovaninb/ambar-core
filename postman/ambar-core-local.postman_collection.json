@@ -1,0 +1,85 @@
+{
+  "info": {
+    "name": "Ambar Core Local",
+    "_postman_id": "6df3964f-bd3e-4f34-8e5d-c7f1ad17b54f",
+    "description": "Colecao local para validacao de fluxo MVP do Ambar Core.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Public /api",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api"
+      }
+    },
+    {
+      "name": "Health",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/actuator/health"
+      }
+    },
+    {
+      "name": "Dev token",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/dev/token?sub=ana"
+      }
+    },
+    {
+      "name": "List patients (paged)",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/patients?page=0&size=10&sort=updatedAt,desc"
+      }
+    },
+    {
+      "name": "Create patient",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"displayName\":\"Paciente Postman\"}"
+        },
+        "url": "{{baseUrl}}/api/patients"
+      }
+    },
+    {
+      "name": "Dashboard summary",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/dashboard/summary"
+      }
+    },
+    {
+      "name": "OpenAPI docs",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/v3/api-docs"
+      }
+    }
+  ]
+}

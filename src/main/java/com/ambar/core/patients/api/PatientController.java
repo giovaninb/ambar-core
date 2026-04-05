@@ -9,6 +9,7 @@ import jakarta.validation.Valid;
 import java.net.URI;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -54,8 +55,27 @@ public class PatientController {
     }
 
     @GetMapping
-    public List<PatientResponse> list(@AuthenticationPrincipal Jwt jwt) {
-        return listPatients.execute(jwt.getSubject()).stream().map(PatientResponse::from).toList();
+    public PatientPageResponse list(
+            @AuthenticationPrincipal Jwt jwt,
+            @RequestParam(name = "q", required = false) String query,
+            @RequestParam(name = "page", defaultValue = "0") int page,
+            @RequestParam(name = "size", defaultValue = "20") int size,
+            @RequestParam(name = "sort", defaultValue = "updatedAt,desc") String sort) {
+        if (page < 0) {
+            throw new IllegalArgumentException("page must be >= 0");
+        }
+        if (size < 1 || size > 100) {
+            throw new IllegalArgumentException("size must be between 1 and 100");
+        }
+        String[] sortParts = sort.split(",");
+        String sortBy = sortParts[0];
+        boolean asc = sortParts.length > 1 && "asc".equalsIgnoreCase(sortParts[1]);
+        var result = listPatients.executePaged(jwt.getSubject(), query, page, size, sortBy, asc);
+        return new PatientPageResponse(
+                result.items().stream().map(PatientResponse::from).toList(),
+                result.total(),
+                result.page(),
+                result.size());
     }
 
     @GetMapping("/{patientId}/consultations")

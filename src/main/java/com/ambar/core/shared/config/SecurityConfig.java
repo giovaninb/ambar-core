@@ -6,8 +6,8 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.http.MediaType;
 import org.springframework.security.oauth2.jwt.BadJwtException;
-import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.web.SecurityFilterChain;
 
@@ -22,10 +22,28 @@ public class SecurityConfig {
                 .httpBasic(basic -> basic.disable())
                 .authorizeHttpRequests(
                         auth ->
-                                auth.requestMatchers("/", "/actuator/**", "/api")
+                                auth.requestMatchers("/", "/actuator/**", "/api", "/swagger-ui/**", "/v3/api-docs/**", "/api/dev/token")
                                         .permitAll()
                                         .anyRequest()
                                         .authenticated())
+                .exceptionHandling(
+                        ex ->
+                                ex.authenticationEntryPoint(
+                                                (request, response, authException) -> {
+                                                    response.setStatus(401);
+                                                    response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
+                                                    response.getWriter()
+                                                            .write(
+                                                                    "{\"title\":\"Unauthorized\",\"status\":401,\"detail\":\"Authentication required\"}");
+                                                })
+                                        .accessDeniedHandler(
+                                                (request, response, accessDeniedException) -> {
+                                                    response.setStatus(403);
+                                                    response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
+                                                    response.getWriter()
+                                                            .write(
+                                                                    "{\"title\":\"Forbidden\",\"status\":403,\"detail\":\"Access denied\"}");
+                                                }))
                 .oauth2ResourceServer(oauth2 -> oauth2.jwt(Customizer.withDefaults()));
         return http.build();
     }

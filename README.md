@@ -60,7 +60,40 @@ SPRING_PROFILES_ACTIVE=dev-mock-jwt ./gradlew bootRun
 
 - `GET http://localhost:8080/api` — JSON com `service` e `status`
 - `GET http://localhost:8080/actuator/health` — `{"status":"UP"}`
+- `GET http://localhost:8080/actuator/health/liveness` — liveness probe
+- `GET http://localhost:8080/actuator/health/readiness` — readiness probe
 - `GET http://localhost:8080/api/patients` com bearer token — deve responder `[]` na primeira execução
+- `GET http://localhost:8080/v3/api-docs` — OpenAPI JSON
+- `GET http://localhost:8080/swagger-ui/index.html` — Swagger UI
+
+## Convenções de API (curto prazo)
+
+### Paginação
+
+Listagens paginadas usam:
+- `page` (default `0`)
+- `size` (default `20`, max `100`)
+- `sort` (ex.: `updatedAt,desc`, `displayName,asc`)
+
+Exemplo:
+
+```bash
+curl -H "Authorization: Bearer dev-ana" \
+  "http://localhost:8080/api/patients?page=0&size=10&sort=updatedAt,desc&q=ana"
+```
+
+### Filtros
+
+- `q`: filtro textual (hoje aplicado em `displayName` no endpoint de patients).
+
+### Status codes
+
+- `201`: criação com sucesso
+- `400`: request inválida / validação
+- `401`: não autenticado
+- `403`: autenticado sem permissão
+- `404`: recurso não encontrado (inclui recursos fora do owner)
+- `409`: conflito/integridade
 
 ## Autenticação (JWT Resource Server)
 
@@ -92,6 +125,25 @@ Nesse perfil:
 - o `sub` (owner) é derivado do token:
   - `Bearer dev-ana` -> `sub = "ana"`
   - qualquer outro token -> `sub = "dev-user"`
+
+Para evitar montar header manual, endpoint dev:
+
+```bash
+curl "http://localhost:8080/api/dev/token?sub=ana"
+```
+
+### Token real (futuro)
+
+Quando conectar com IdP real:
+- configure `SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI` (ou `...JWK_SET_URI`)
+- obtenha JWT no fluxo oficial do IdP
+- o `sub` do token continuará sendo o owner lógico no Ambar Core
+
+## Observabilidade mínima
+
+- Todas as respostas incluem `X-Request-Id` (gerado automaticamente, ou reaproveitado se enviado no request).
+- Logs de aplicação incluem o `requestId` para correlação.
+- Actuator expõe `health` e `info`, além de liveness/readiness.
 
 Exemplos:
 
@@ -125,6 +177,9 @@ Para usar Postgres em vez de H2:
 Pré-requisitos:
 - Docker + Docker Compose plugin (`docker compose`)
 
+Guia completo para servidor Ubuntu:
+- `docs/DEPLOY_SERVER.md`
+
 ### 1) Preparar variáveis de ambiente
 
 Na raiz do `ambar-core`:
@@ -138,6 +193,8 @@ Edite o `.env` (principalmente `POSTGRES_PASSWORD`).
 > Padrão do `.env.example`:
 > - `SPRING_PROFILES_ACTIVE=postgres,dev-mock-jwt`
 > - isso permite usar PostgreSQL + JWT mock em ambiente de lab sem IdP externo.
+> - `APP_CORS_ALLOWED_ORIGINS=http://localhost:5173`
+> - múltiplas origens CORS: separar por vírgula (ex.: `http://localhost:5173,http://localhost:4173`)
 
 ### Opção rápida (script sequencial)
 
@@ -179,6 +236,17 @@ API_BASE_URL=http://localhost:8080 TOKEN=dev-ana ./scripts/seed-dev.sh
 Pré-requisitos do script:
 - `curl`
 - `python3`
+
+### Coleção de integração (Postman)
+
+Arquivos:
+- `postman/ambar-core-local.postman_collection.json`
+- `postman/ambar-core-local.postman_environment.json`
+
+Fluxo recomendado:
+1. Importar collection e environment.
+2. Confirmar `baseUrl=http://localhost:8080` e `token=dev-ana`.
+3. Executar requests na ordem para validar contrato.
 
 ### 2) Subir stack (app + postgres)
 
@@ -244,7 +312,8 @@ docker compose up -d --build app
 | `module not specified` ou `-cp <no module>` na configuração | Em **Build and run**, selecione **Java 21** no campo esquerdo e **`ambar-core.main`** no campo direito. |
 | `401` em `/api/patients` mesmo com app no ar | Endpoint exige JWT; envie `Authorization: Bearer <token>` e configure `issuer-uri`/`jwk-set-uri`. |
 | Abriu página `/login` no navegador | Use clientes HTTP com Bearer token; com a configuração atual, endpoints de produto são API-only e retornam `401` sem token. |
-| App em Docker não sobe | Verifique se `db` está healthy (`docker compose ps`) e se o `.env` está preenchido. |
+| App em Docker não sobe / fica em `Restarting (1)` | Rode `./scripts/ambar.sh logs app` e `./scripts/ambar.sh logs db`. Se a senha do Postgres mudou com volume já criado, execute `./scripts/ambar.sh reset` e `./scripts/ambar.sh install` (isso apaga os dados locais do volume). |
+| Front em `localhost:5173` bloqueado por CORS | Ajuste `APP_CORS_ALLOWED_ORIGINS` no `.env` e recrie o app. |
 
 ---
 

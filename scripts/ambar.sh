@@ -103,6 +103,7 @@ case "${cmd}" in
     require_cmd curl
     curl -fsS "http://localhost:8080/api" && echo
     curl -fsS "http://localhost:8080/actuator/health" && echo
+    curl -fsS -H "Authorization: Bearer dev-ana" "http://localhost:8080/api/patients?page=0&size=5" && echo
     ;;
   local)
     (cd "${ROOT_DIR}" && SPRING_PROFILES_ACTIVE=dev-mock-jwt ./gradlew bootRun)
