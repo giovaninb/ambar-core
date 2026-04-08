@@ -208,4 +208,240 @@ class PatientAndConsultationApiTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalPatients").value(1));
     }
+
+    @Test
+    void createAndGetExportByOwner() throws Exception {
+        MvcResult patientRes =
+                mockMvc.perform(
+                                post("/api/patients")
+                                        .with(jwt().jwt(j -> j.subject("owner-exp")))
+                                        .contentType(MediaType.APPLICATION_JSON)
+                                        .content("{\"displayName\":\"Paciente Export\"}"))
+                        .andExpect(status().isCreated())
+                        .andReturn();
+
+        String patientId = objectMapper.readTree(patientRes.getResponse().getContentAsString()).get("id").asText();
+
+        String payload = """
+                {
+                  "resourceType": "PATIENT_TIMELINE",
+                  "resourceId": "%s",
+                  "format": "JSON"
+                }
+                """
+                .formatted(patientId);
+
+        MvcResult createRes =
+                mockMvc.perform(
+                                post("/api/exports")
+                                        .with(jwt().jwt(j -> j.subject("owner-exp")))
+                                        .contentType(MediaType.APPLICATION_JSON)
+                                        .content(payload))
+                        .andExpect(status().isCreated())
+                        .andExpect(jsonPath("$.status").value("COMPLETED"))
+                        .andExpect(jsonPath("$.resourceId").value(patientId))
+                        .andReturn();
+
+        String exportId = objectMapper.readTree(createRes.getResponse().getContentAsString()).get("id").asText();
+
+        mockMvc.perform(get("/api/exports/" + exportId).with(jwt().jwt(j -> j.subject("owner-exp"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(exportId))
+                .andExpect(jsonPath("$.format").value("JSON"));
+    }
+
+    @Test
+    void cannotReadExportFromAnotherOwner() throws Exception {
+        MvcResult patientRes =
+                mockMvc.perform(
+                                post("/api/patients")
+                                        .with(jwt().jwt(j -> j.subject("owner-exp-a")))
+                                        .contentType(MediaType.APPLICATION_JSON)
+                                        .content("{\"displayName\":\"Paciente Export A\"}"))
+                        .andExpect(status().isCreated())
+                        .andReturn();
+
+        String patientId = objectMapper.readTree(patientRes.getResponse().getContentAsString()).get("id").asText();
+
+        String payload = """
+                {
+                  "resourceType": "PATIENT_TIMELINE",
+                  "resourceId": "%s",
+                  "format": "JSON"
+                }
+                """
+                .formatted(patientId);
+
+        MvcResult exportRes =
+                mockMvc.perform(
+                                post("/api/exports")
+                                        .with(jwt().jwt(j -> j.subject("owner-exp-a")))
+                                        .contentType(MediaType.APPLICATION_JSON)
+                                        .content(payload))
+                        .andExpect(status().isCreated())
+                        .andReturn();
+
+        String exportId = objectMapper.readTree(exportRes.getResponse().getContentAsString()).get("id").asText();
+
+        mockMvc.perform(get("/api/exports/" + exportId).with(jwt().jwt(j -> j.subject("owner-exp-b"))))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.title").value("Export not found"));
+    }
+
+    @Test
+    void createResolveAndRevokeShareLink() throws Exception {
+        MvcResult patientRes =
+                mockMvc.perform(
+                                post("/api/patients")
+                                        .with(jwt().jwt(j -> j.subject("owner-share")))
+                                        .contentType(MediaType.APPLICATION_JSON)
+                                        .content("{\"displayName\":\"Paciente Share\"}"))
+                        .andExpect(status().isCreated())
+                        .andReturn();
+        String patientId = objectMapper.readTree(patientRes.getResponse().getContentAsString()).get("id").asText();
+
+        String exportPayload = """
+                {
+                  "resourceType": "PATIENT_TIMELINE",
+                  "resourceId": "%s",
+                  "format": "JSON"
+                }
+                """
+                .formatted(patientId);
+
+        MvcResult exportRes =
+                mockMvc.perform(
+                                post("/api/exports")
+                                        .with(jwt().jwt(j -> j.subject("owner-share")))
+                                        .contentType(MediaType.APPLICATION_JSON)
+                                        .content(exportPayload))
+                        .andExpect(status().isCreated())
+                        .andReturn();
+        String exportId = objectMapper.readTree(exportRes.getResponse().getContentAsString()).get("id").asText();
+
+        String sharePayload = """
+                {
+                  "resourceType": "EXPORT",
+                  "resourceId": "%s",
+                  "expiresAt": "2030-01-01T00:00:00Z"
+                }
+                """
+                .formatted(exportId);
+
+        MvcResult shareRes =
+                mockMvc.perform(
+                                post("/api/share-links")
+                                        .with(jwt().jwt(j -> j.subject("owner-share")))
+                                        .contentType(MediaType.APPLICATION_JSON)
+                                        .content(sharePayload))
+                        .andExpect(status().isCreated())
+                        .andExpect(jsonPath("$.status").value("ACTIVE"))
+                        .andReturn();
+
+        var shareJson = objectMapper.readTree(shareRes.getResponse().getContentAsString());
+        String shareId = shareJson.get("id").asText();
+        String token = shareJson.get("token").asText();
+
+        mockMvc.perform(get("/api/share-links").with(jwt().jwt(j -> j.subject("owner-share"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(shareId));
+
+        mockMvc.perform(get("/api/share/" + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.resourceType").value("EXPORT"))
+                .andExpect(jsonPath("$.resourceId").value(exportId));
+
+        mockMvc.perform(post("/api/share-links/" + shareId + "/revoke").with(jwt().jwt(j -> j.subject("owner-share"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("REVOKED"));
+
+        mockMvc.perform(get("/api/share/" + token))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.title").value("Bad Request"));
+    }
+
+    @Test
+    void cannotRevokeShareLinkFromAnotherOwner() throws Exception {
+        String sharePayload = """
+                {
+                  "resourceType": "EXPORT",
+                  "resourceId": "dummy-export-id",
+                  "expiresAt": "2030-01-01T00:00:00Z"
+                }
+                """;
+
+        MvcResult shareRes =
+                mockMvc.perform(
+                                post("/api/share-links")
+                                        .with(jwt().jwt(j -> j.subject("owner-share-a")))
+                                        .contentType(MediaType.APPLICATION_JSON)
+                                        .content(sharePayload))
+                        .andExpect(status().isCreated())
+                        .andReturn();
+        String shareId = objectMapper.readTree(shareRes.getResponse().getContentAsString()).get("id").asText();
+
+        mockMvc.perform(post("/api/share-links/" + shareId + "/revoke").with(jwt().jwt(j -> j.subject("owner-share-b"))))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.title").value("Share link not found"));
+    }
+
+    @Test
+    void fhirMetadataAndPatientEverythingAreAvailable() throws Exception {
+        MvcResult patientRes =
+                mockMvc.perform(
+                                post("/api/patients")
+                                        .with(jwt().jwt(j -> j.subject("owner-fhir")))
+                                        .contentType(MediaType.APPLICATION_JSON)
+                                        .content("{\"displayName\":\"Paciente FHIR\"}"))
+                        .andExpect(status().isCreated())
+                        .andReturn();
+        String patientId = objectMapper.readTree(patientRes.getResponse().getContentAsString()).get("id").asText();
+
+        mockMvc.perform(
+                        post("/api/consultations")
+                                .with(jwt().jwt(j -> j.subject("owner-fhir")))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("""
+                                        {
+                                          "patientId": "%s",
+                                          "occurredOn": "2026-01-01T09:00:00Z",
+                                          "status": "FINAL",
+                                          "reason": "Consulta FHIR"
+                                        }
+                                        """.formatted(patientId)))
+                .andExpect(status().isCreated());
+
+        mockMvc.perform(
+                        post("/api/patients/" + patientId + "/symptoms")
+                                .with(jwt().jwt(j -> j.subject("owner-fhir")))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"observedAt\":\"2026-01-02T09:00:00Z\",\"name\":\"Nausea\",\"severity\":2}"))
+                .andExpect(status().isCreated());
+
+        mockMvc.perform(
+                        post("/api/patients/" + patientId + "/records")
+                                .with(jwt().jwt(j -> j.subject("owner-fhir")))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"recordedAt\":\"2026-01-03T09:00:00Z\",\"type\":\"NOTE\",\"title\":\"Nota FHIR\",\"content\":\"Evolucao\"}"))
+                .andExpect(status().isCreated());
+
+        mockMvc.perform(get("/fhir/metadata"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.resourceType").value("CapabilityStatement"));
+
+        mockMvc.perform(get("/fhir/Patient/" + patientId).with(jwt().jwt(j -> j.subject("owner-fhir"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.resourceType").value("Patient"))
+                .andExpect(jsonPath("$.id").value(patientId));
+
+        mockMvc.perform(get("/fhir/Patient/" + patientId + "/$everything").with(jwt().jwt(j -> j.subject("owner-fhir"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.resourceType").value("Bundle"))
+                .andExpect(jsonPath("$.total").value(4));
+    }
+
+    @Test
+    void fhirPatientReadRequiresAuthentication() throws Exception {
+        mockMvc.perform(get("/fhir/Patient/" + UUID.randomUUID())).andExpect(status().isUnauthorized());
+    }
 }

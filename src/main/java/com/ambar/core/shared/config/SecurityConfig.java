@@ -22,7 +22,15 @@ public class SecurityConfig {
                 .httpBasic(basic -> basic.disable())
                 .authorizeHttpRequests(
                         auth ->
-                                auth.requestMatchers("/", "/actuator/**", "/api", "/swagger-ui/**", "/v3/api-docs/**", "/api/dev/token")
+                                auth.requestMatchers(
+                                                "/",
+                                                "/actuator/**",
+                                                "/api",
+                                                "/swagger-ui/**",
+                                                "/v3/api-docs/**",
+                                                "/api/dev/token",
+                                                "/api/share/**",
+                                                "/fhir/metadata")
                                         .permitAll()
                                         .anyRequest()
                                         .authenticated())

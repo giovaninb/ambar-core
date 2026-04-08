@@ -9,6 +9,7 @@ usage() {
   cat <<'EOF'
 Uso:
   ./scripts/ambar.sh install         # prepara .env, builda e sobe app+db
+  ./scripts/ambar.sh deploy          # atualiza main, sobe stack e roda smoke
   ./scripts/ambar.sh up              # sobe app+db (docker compose up -d --build)
   ./scripts/ambar.sh down            # para containers
   ./scripts/ambar.sh reset           # para e remove volume do banco
@@ -46,6 +47,23 @@ docker_compose() {
   (cd "${ROOT_DIR}" && docker compose "$@")
 }
 
+update_main_branch() {
+  require_cmd git
+  if ! (cd "${ROOT_DIR}" && git rev-parse --is-inside-work-tree >/dev/null 2>&1); then
+    echo "Diretório não é um repositório git: ${ROOT_DIR}"
+    exit 1
+  fi
+
+  (cd "${ROOT_DIR}" && git fetch origin && git checkout main && git pull --ff-only origin main)
+}
+
+run_smoke() {
+  require_cmd curl
+  curl -fsS "http://localhost:8080/api" && echo
+  curl -fsS "http://localhost:8080/actuator/health" && echo
+  curl -fsS -H "Authorization: Bearer dev-ana" "http://localhost:8080/api/patients?page=0&size=5" && echo
+}
+
 wait_for_health() {
   local max_attempts=40
   local attempt=1
@@ -72,6 +90,16 @@ case "${cmd}" in
     ensure_env
     docker_compose up -d --build
     wait_for_health
+    ;;
+  deploy)
+    ensure_docker
+    ensure_env
+    update_main_branch
+    docker_compose up -d --build
+    wait_for_health
+    docker_compose ps
+    run_smoke
+    docker_compose logs --tail=80 app
     ;;
   up)
     ensure_docker
@@ -100,10 +128,7 @@ case "${cmd}" in
     docker_compose ps
     ;;
   smoke)
-    require_cmd curl
-    curl -fsS "http://localhost:8080/api" && echo
-    curl -fsS "http://localhost:8080/actuator/health" && echo
-    curl -fsS -H "Authorization: Bearer dev-ana" "http://localhost:8080/api/patients?page=0&size=5" && echo
+    run_smoke
     ;;
   local)
     (cd "${ROOT_DIR}" && SPRING_PROFILES_ACTIVE=dev-mock-jwt ./gradlew bootRun)

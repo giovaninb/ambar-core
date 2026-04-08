@@ -1,85 +1,549 @@
 {
   "info": {
-    "name": "Ambar Core Local",
+    "name": "Ambar Core - Studio Web Flow",
     "_postman_id": "6df3964f-bd3e-4f34-8e5d-c7f1ad17b54f",
-    "description": "Colecao local para validacao de fluxo MVP do Ambar Core.",
+    "description": "Colecao ampliada para validar os requests usados pelo ambar-studio-web contra o ambar-core.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
     {
-      "name": "Public /api",
-      "request": {
-        "method": "GET",
-        "url": "{{baseUrl}}/api"
-      }
-    },
-    {
-      "name": "Health",
-      "request": {
-        "method": "GET",
-        "url": "{{baseUrl}}/actuator/health"
-      }
-    },
-    {
-      "name": "Dev token",
-      "request": {
-        "method": "GET",
-        "url": "{{baseUrl}}/api/dev/token?sub=ana"
-      }
-    },
-    {
-      "name": "List patients (paged)",
-      "request": {
-        "method": "GET",
-        "header": [
-          {
-            "key": "Authorization",
-            "value": "Bearer {{token}}"
+      "name": "00 - Public",
+      "item": [
+        {
+          "name": "Public /api",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api"
           }
-        ],
-        "url": "{{baseUrl}}/api/patients?page=0&size=10&sort=updatedAt,desc"
-      }
-    },
-    {
-      "name": "Create patient",
-      "request": {
-        "method": "POST",
-        "header": [
-          {
-            "key": "Authorization",
-            "value": "Bearer {{token}}"
-          },
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\"displayName\":\"Paciente Postman\"}"
         },
-        "url": "{{baseUrl}}/api/patients"
-      }
-    },
-    {
-      "name": "Dashboard summary",
-      "request": {
-        "method": "GET",
-        "header": [
-          {
-            "key": "Authorization",
-            "value": "Bearer {{token}}"
+        {
+          "name": "Health",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/actuator/health"
           }
-        ],
-        "url": "{{baseUrl}}/api/dashboard/summary"
-      }
+        },
+        {
+          "name": "OpenAPI docs",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/v3/api-docs"
+          }
+        }
+      ]
     },
     {
-      "name": "OpenAPI docs",
-      "request": {
-        "method": "GET",
-        "url": "{{baseUrl}}/v3/api-docs"
-      }
+      "name": "01 - Auth (dev-mock-jwt)",
+      "item": [
+        {
+          "name": "Dev token",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/dev/token?sub={{subject}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 200\", function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "var data = pm.response.json();",
+                  "if (data.token) {",
+                  "  pm.environment.set(\"token\", data.token);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "10 - Patients",
+      "item": [
+        {
+          "name": "List patients (paged)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/patients?page=0&size=10&sort=updatedAt,desc&q={{patientSearch}}"
+          }
+        },
+        {
+          "name": "Create patient",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"displayName\": \"{{patientDisplayName}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/patients"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 201\", function () {",
+                  "  pm.response.to.have.status(201);",
+                  "});",
+                  "var data = pm.response.json();",
+                  "if (data.id) {",
+                  "  pm.environment.set(\"patientId\", data.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get patient by id",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/patients/{{patientId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "20 - Consultations",
+      "item": [
+        {
+          "name": "Create consultation",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"patientId\": \"{{patientId}}\",\n  \"occurredOn\": \"{{consultationOccurredOn}}\",\n  \"status\": \"FINAL\",\n  \"visitType\": \"IN_PERSON\",\n  \"reason\": \"Dor de cabeca recorrente\",\n  \"instructions\": \"Hidratacao e analgesico se necessario\",\n  \"requestedExams\": \"Hemograma\",\n  \"nextSteps\": \"Retorno em 7 dias\",\n  \"professional\": \"Dra. Ana\",\n  \"specialty\": \"Clinica Geral\"\n}"
+            },
+            "url": "{{baseUrl}}/api/consultations"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 201\", function () {",
+                  "  pm.response.to.have.status(201);",
+                  "});",
+                  "var data = pm.response.json();",
+                  "if (data.id) {",
+                  "  pm.environment.set(\"consultationId\", data.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get consultation by id",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/consultations/{{consultationId}}"
+          }
+        },
+        {
+          "name": "List consultations by patient",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/patients/{{patientId}}/consultations"
+          }
+        }
+      ]
+    },
+    {
+      "name": "30 - Symptoms",
+      "item": [
+        {
+          "name": "Create symptom",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"observedAt\": \"{{symptomObservedAt}}\",\n  \"name\": \"Cefaleia\",\n  \"severity\": 4,\n  \"notes\": \"Piora no fim da tarde\"\n}"
+            },
+            "url": "{{baseUrl}}/api/patients/{{patientId}}/symptoms"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 201\", function () {",
+                  "  pm.response.to.have.status(201);",
+                  "});",
+                  "var data = pm.response.json();",
+                  "if (data.id) {",
+                  "  pm.environment.set(\"symptomId\", data.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List symptoms by patient",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/patients/{{patientId}}/symptoms"
+          }
+        }
+      ]
+    },
+    {
+      "name": "40 - Records",
+      "item": [
+        {
+          "name": "Create record",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"recordedAt\": \"{{recordedAt}}\",\n  \"type\": \"NOTE\",\n  \"title\": \"Evolucao inicial\",\n  \"content\": \"Paciente com resposta parcial ao tratamento.\"\n}"
+            },
+            "url": "{{baseUrl}}/api/patients/{{patientId}}/records"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 201\", function () {",
+                  "  pm.response.to.have.status(201);",
+                  "});",
+                  "var data = pm.response.json();",
+                  "if (data.id) {",
+                  "  pm.environment.set(\"recordId\", data.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List records by patient",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/patients/{{patientId}}/records"
+          }
+        }
+      ]
+    },
+    {
+      "name": "50 - Timeline",
+      "item": [
+        {
+          "name": "Get patient timeline",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/patients/{{patientId}}/timeline"
+          }
+        }
+      ]
+    },
+    {
+      "name": "60 - Dashboard",
+      "item": [
+        {
+          "name": "Dashboard summary",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/dashboard/summary"
+          }
+        }
+      ]
+    },
+    {
+      "name": "70 - Exports",
+      "item": [
+        {
+          "name": "Create export",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"resourceType\": \"PATIENT_TIMELINE\",\n  \"resourceId\": \"{{patientId}}\",\n  \"format\": \"JSON\"\n}"
+            },
+            "url": "{{baseUrl}}/api/exports"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 201\", function () {",
+                  "  pm.response.to.have.status(201);",
+                  "});",
+                  "var data = pm.response.json();",
+                  "if (data.id) {",
+                  "  pm.environment.set(\"exportId\", data.id);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get export by id",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/exports/{{exportId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "80 - Share links",
+      "item": [
+        {
+          "name": "Create share link",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"resourceType\": \"EXPORT\",\n  \"resourceId\": \"{{exportId}}\",\n  \"expiresAt\": \"{{shareExpiresAt}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/share-links"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"status 201\", function () {",
+                  "  pm.response.to.have.status(201);",
+                  "});",
+                  "var data = pm.response.json();",
+                  "if (data.id) {",
+                  "  pm.environment.set(\"shareLinkId\", data.id);",
+                  "}",
+                  "if (data.token) {",
+                  "  pm.environment.set(\"shareToken\", data.token);",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List share links",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/share-links"
+          }
+        },
+        {
+          "name": "Resolve share token (public)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/share/{{shareToken}}"
+          }
+        },
+        {
+          "name": "Revoke share link",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/share-links/{{shareLinkId}}/revoke"
+          }
+        }
+      ]
+    },
+    {
+      "name": "85 - FHIR",
+      "item": [
+        {
+          "name": "FHIR metadata (public)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/fhir/metadata"
+          }
+        },
+        {
+          "name": "FHIR Patient read",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/fhir/Patient/{{patientId}}"
+          }
+        },
+        {
+          "name": "FHIR Patient everything",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/fhir/Patient/{{patientId}}/$everything"
+          }
+        }
+      ]
+    },
+    {
+      "name": "90 - Contract checks",
+      "item": [
+        {
+          "name": "Unauthorized list patients (no token)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/api/patients?page=0&size=10"
+          }
+        },
+        {
+          "name": "Get patient as another owner (expect 404)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer dev-other"
+              }
+            ],
+            "url": "{{baseUrl}}/api/patients/{{patientId}}"
+          }
+        }
+      ]
     }
   ]
 }

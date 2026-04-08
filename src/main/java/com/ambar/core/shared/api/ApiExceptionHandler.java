@@ -1,7 +1,9 @@
 package com.ambar.core.shared.api;
 
 import com.ambar.core.consultations.domain.ConsultationNotFoundException;
+import com.ambar.core.exports.domain.ExportJobNotFoundException;
 import com.ambar.core.patients.domain.PatientNotFoundException;
+import com.ambar.core.sharelinks.domain.ShareLinkNotFoundException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
@@ -24,6 +26,20 @@ public class ApiExceptionHandler {
     public ResponseEntity<ProblemDetail> consultationNotFound(ConsultationNotFoundException ex) {
         ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, ex.getMessage());
         pd.setTitle("Consultation not found");
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(pd);
+    }
+
+    @ExceptionHandler(ExportJobNotFoundException.class)
+    public ResponseEntity<ProblemDetail> exportNotFound(ExportJobNotFoundException ex) {
+        ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, ex.getMessage());
+        pd.setTitle("Export not found");
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(pd);
+    }
+
+    @ExceptionHandler(ShareLinkNotFoundException.class)
+    public ResponseEntity<ProblemDetail> shareLinkNotFound(ShareLinkNotFoundException ex) {
+        ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, ex.getMessage());
+        pd.setTitle("Share link not found");
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(pd);
     }
 

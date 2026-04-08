@@ -19,6 +19,23 @@ cp .env.example .env
 
 ## Atualizar para nova versão (deploy diário)
 
+### Opção curta (recomendada)
+
+```bash
+cd ~/apps/ambar-core
+./scripts/ambar.sh deploy
+```
+
+Esse comando já executa:
+- `git fetch origin`
+- `git checkout main`
+- `git pull --ff-only origin main`
+- `docker compose up -d --build`
+- espera health `UP`
+- `status` + `smoke` + últimos logs do app
+
+### Opção manual (passo a passo)
+
 ```bash
 cd /opt/ambar-core
 git fetch origin
